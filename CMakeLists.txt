@@ -18,6 +18,17 @@ if (APPLE)
 add_compile_options(-fexperimental-library)
 endif()
 
+# Allow the optimizer to see through the core/native boundary in Release.
+# Respect explicit toolchain or command-line opt-outs, even on capable hosts.
+if(NOT DEFINED CMAKE_INTERPROCEDURAL_OPTIMIZATION AND
+   NOT DEFINED CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT sim5_ipo_supported LANGUAGES CXX)
+    if(sim5_ipo_supported)
+        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+    endif()
+endif()
+
 add_library(core960
 		include/Entry255.def
 		include/Opcodes.def
