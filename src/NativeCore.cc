@@ -212,26 +212,21 @@ namespace {
     }
     template<typename T>
     T load(Address address, TreatAs<T>) {
-        switch (static_cast<uint8_t>(address >> 24))  {
-            case 0xFE:
-                return ioLoad<T>(address, TreatAs<T>{});
-            case 0xFF: // CPU reserved and also fix memory overflow problems
-                return 0;
-            default:
-                return readRAM<T>(address);
+        // Classify the common RAM range with one unsigned comparison.
+        if (address < 0xfe00'0000u) {
+            return readRAM<T>(address);
         }
+        if (address < 0xff00'0000u) {
+            return ioLoad<T>(address, TreatAs<T>{});
+        }
+        return 0; // CPU reserved
     }
     template<typename T>
     void store(Address address, T value, TreatAs<T>) {
-        switch (static_cast<uint8_t>(address >> 24))  {
-            case 0xFE:
-                ioStore<T>(address, value, TreatAs<T>{});
-                break;
-            case 0xFF: // CPU reserved and also fix memory overflow problems
-                break;
-            default:
-                writeRAM(address, value);
-                break;
+        if (address < 0xfe00'0000u) {
+            writeRAM(address, value);
+        } else if (address < 0xff00'0000u) {
+            ioStore<T>(address, value, TreatAs<T>{});
         }
     }
     void
