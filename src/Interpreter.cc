@@ -219,8 +219,7 @@ Core::doDispatchInternal() noexcept {
             shro(getGPR(_regInstruction.getSrcDest()), static_cast<Ordinal>(getSrc1Register(_regInstruction)), static_cast<Ordinal>(getSrc2Register(_regInstruction)));
             break;
         case Opcodes::shrdi: // shrdi
-            // according to the manual, equivalent to divi value, 2 so that is what we're going to do for correctness sake
-            getGPR(_regInstruction.getSrcDest()).setValue<Integer>( static_cast<Integer>(getSrc1Register(_regInstruction)) < 32 && static_cast<Integer>(getSrc1Register(_regInstruction)) >= 0 ? static_cast<Integer>(getSrc2Register(_regInstruction)) / static_cast<Integer>(computeBitPosition(static_cast<Integer>(getSrc1Register(_regInstruction)))) : 0);
+            shrdi(getGPR(_regInstruction.getSrcDest()), static_cast<Ordinal>(getSrc1Register(_regInstruction)), static_cast<Integer>(getSrc2Register(_regInstruction)));
             break;
         case Opcodes::shri:
             shri();

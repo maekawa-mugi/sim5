@@ -191,6 +191,8 @@ Core::performSelfTest() noexcept {
             }
         }
     };
+    // counts from 0 to 39 go through the in range and out of range cases evenly
+    auto doRandomCount = []() { return static_cast<Integer>(rand() % 40); };
     auto runTest = [clearRegisters](auto fn) {
         return makeTestRunner(fn, clearRegisters, clearRegisters);
     };
@@ -295,9 +297,31 @@ Core::performSelfTest() noexcept {
                         (makeOrdinalOperation([](Ordinal src1, Ordinal src2, Ordinal) { return rotateOperation(src2, src1); },
                                               [this](auto& dest, auto src1, auto src2) { rotate(dest, src1, src2); },
                                               ("rotate"))),
-                        (makeIntegerOperation([](Integer src1, Integer src2, Integer) { return (src2 >> src1); },
-                                              [this](auto& dest, auto src1, auto src2) { shri(dest, src1, src2); },
-                                              ("shri"))),
+                        (genericIntegerOperation([](Integer src1, Integer src2, Integer) { return src2 >> std::min<Ordinal>(static_cast<Ordinal>(src1), 31); },
+                                                 [this](auto& dest, auto src1, auto src2) { shri(dest, src1, src2); },
+                                                 ("shri"),
+                                                 doRandomFull, doRandomFull)),
+                        (genericIntegerOperation([](Integer src1, Integer src2, Integer) { return src2 >> std::min<Ordinal>(static_cast<Ordinal>(src1), 31); },
+                                                 [this](auto& dest, auto src1, auto src2) { shri(dest, src1, src2); },
+                                                 ("shri small counts"),
+                                                 doRandomCount, doRandomFull)),
+                        (genericIntegerOperation([](Integer src1, Integer src2, Integer) -> Integer {
+                                                     auto count = static_cast<Ordinal>(src1);
+                                                     if (count >= 32) {
+                                                         return 0;
+                                                     }
+                                                     // round toward zero by working on the magnitude
+                                                     Ordinal magnitude = src2 < 0 ? 0u - static_cast<Ordinal>(src2) : static_cast<Ordinal>(src2);
+                                                     Ordinal quotient = magnitude >> count;
+                                                     return static_cast<Integer>(src2 < 0 ? 0u - quotient : quotient);
+                                                 },
+                                                 [this](auto& dest, auto src1, auto src2) { shrdi(dest, src1, src2); },
+                                                 ("shrdi"),
+                                                 doRandomCount, doRandomFull)),
+                        (genericIntegerOperation([](Integer, Integer, Integer) { return -1; },
+                                                 [this](auto& dest, auto src1, auto src2) { shrdi(dest, src1, src2); },
+                                                 ("shrdi INT_MIN by 31"),
+                                                 []() { return 31; }, []() { return static_cast<Integer>(0x8000'0000u); })),
                         (makeOrdinalOperation([](Ordinal src1, Ordinal src2, Ordinal) { return src1 < 32 ? (src2 << src1) : 0; },
                                               [this](auto& dest, auto src1, auto src2) { shlo(dest, src1, src2); },
                                               ("shlo"))),

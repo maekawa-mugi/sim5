@@ -693,8 +693,14 @@ Core::shri(Register& dest, Integer src1, Integer src2) {
      * }
      *
      */
-    /// @todo perhaps implement the extra logic if necessary
-    dest.setValue<Integer>(src2 >> src1);
+    // a count of 32 or more shifts every bit out and leaves only the sign
+    dest.setValue<Integer>(src2 >> std::min<Ordinal>(static_cast<Ordinal>(src1), 31));
+}
+
+void
+Core::shrdi(Register& dest, Ordinal src1, Integer src2) {
+    // divides by 2^src1 and rounds toward zero, unlike an arithmetic shift of a negative value
+    dest.setValue<Integer>(src1 < 32 ? static_cast<Integer>(static_cast<int64_t>(src2) / (int64_t{1} << src1)) : 0);
 }
 
 

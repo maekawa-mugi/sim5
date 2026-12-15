@@ -33,6 +33,7 @@
 #include <variant>
 #include <cfenv>
 #include <type_traits>
+#include <algorithm>
 #include "Types.h"
 #include "IAC.h"
 #include "BinaryOperations.h"
@@ -1571,6 +1572,7 @@ private:
     static void rotate(Register& dest, Ordinal src1, Ordinal src2) ;
     void shri();
     static void shri(Register& dest, Integer src1, Integer src2) ;
+    static void shrdi(Register& dest, Ordinal src1, Integer src2) ;
     static void shro(Register& dest, Ordinal src1, Ordinal src2) ;
     void mulo(Register& dest, Ordinal src1, Ordinal src2) ;
     void muli(Register& dest, Integer src1, Integer src2) ;
