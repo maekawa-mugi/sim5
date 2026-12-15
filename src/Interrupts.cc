@@ -202,41 +202,20 @@ Core::getHighestPostedInterruptVectorForPriority(uint8_t priority) const {
     return highestOne(getPendingInterruptBitsForPriority(priority));
 }
 
-InterruptVector
-Core::highestPostedInterruptVector() const {
-    // find the highest posted priority
-    auto pendingPriorities = getInterruptPendingPriorities();
-    if(pendingPriorities == 0) return static_cast<InterruptVector>(0);
-
-    auto targetPriority = highestOne(pendingPriorities);
-    auto vectorOffset = getHighestPostedInterruptVectorForPriority(targetPriority);
-
-    return static_cast<InterruptVector>((targetPriority << 3) | vectorOffset);
-}
 ByteOrdinal
 Core::getPendingInterruptBitsForPriority(uint8_t priority) const {
     return getCorrespondingByte(getPendingInterruptWord(priority >> 2), priority);
 }
 
-InterruptVector
-Core::serviceNextInterrupt() {
-    if (auto nextInterrupt = highestPostedInterruptVector(); valid(nextInterrupt) && canDispatchVector(nextInterrupt, pc_.getPriority())) {
-        // okay, it is a valid interrupt and system priority allows it so obtain it and then return it
-        obtainedPendingVector(nextInterrupt);
-        return nextInterrupt;
-    }
-    return static_cast<InterruptVector>(0);
-}
-
 void
-Core::checkForPendingInterrupts() {
-    if (instructionInProgress_) return;
-
-    // okay so we are checking for pending interrupts, we need to keep servicing valid interrupts until we are done
-    if (auto vector = serviceNextInterrupt(); valid(vector)) {
+Core::servicePendingInterrupt(Ordinal pendingPriorities) {
+    const auto targetPriority = highestOne(pendingPriorities);
+    const auto vectorOffset = getHighestPostedInterruptVectorForPriority(targetPriority);
+    const auto vector = static_cast<InterruptVector>((targetPriority << 3) | vectorOffset);
+    if (valid(vector) && canDispatchVector(vector, pc_.getPriority())) {
+        obtainedPendingVector(vector);
         serviceInterrupt(vector);
     }
-    // So this gets a little strange, I think servicing the interrupt will just
 }
 
 void

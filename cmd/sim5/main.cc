@@ -121,7 +121,7 @@ main(int argc, char** argv) {
                 break;
         }
         while (true) {
-            core.cycle();
+            core.runFor(4096);
         }
     } catch(std::runtime_error& ex) {
         std::cout << ex.what() << std::endl;

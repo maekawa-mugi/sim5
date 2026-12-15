@@ -1031,6 +1031,8 @@ public:
     void begin();
     BootResult start() noexcept;
     void cycle() noexcept;
+    // Same instruction, fault and interrupt boundaries as count calls to cycle().
+    void runFor(LongOrdinal count) noexcept;
     void dispatchExternalInterrupt(uint8_t intr) noexcept;
 private:
     OptionalFaultRecord doDispatchInternal() noexcept;
@@ -1702,10 +1704,16 @@ private: // interrupt related
     [[nodiscard]] bool pendingInterruptPriorityClear(InterruptVector vector) const;
     [[nodiscard]] ByteOrdinal getPendingInterruptBitsForPriority(uint8_t priority) const;
     [[nodiscard]] ByteOrdinal getHighestPostedInterruptVectorForPriority(uint8_t priority) const;
-    [[nodiscard]] InterruptVector highestPostedInterruptVector() const;
-    [[nodiscard]] InterruptVector serviceNextInterrupt();
     void serviceInterrupt(InterruptVector vector);
-    void checkForPendingInterrupts();
+    void servicePendingInterrupt(Ordinal pendingPriorities);
+    void checkForPendingInterrupts() {
+        if (instructionInProgress_) return;
+        // Poll on every instruction boundary. The guest can rewrite either
+        // the PRCB pointer or the table directly, even without postInterrupt().
+        if (auto pending = getInterruptPendingPriorities(); pending != 0) {
+            servicePendingInterrupt(pending);
+        }
+    }
 private:
     void localReturn();
     void faultReturn();
