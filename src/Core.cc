@@ -162,33 +162,39 @@ Core::fmark() {
 Ordinal
 Core::computeAddress(const MEMInstruction& inst) noexcept {
     DEBUG_ENTER_FUNCTION;
-    Integer displacement = 0;
-    if (inst.usesOptionalDisplacement()) {
-        instructionLength_ = 8;
-        displacement = load(ip_.o + 4, TreatAsInteger{});
-    }
     using K = MEMInstruction::AddressingMode;
-    switch (inst.getAddressingMode()) {
-        case K::AbsoluteOffset:
-            return inst.getOffset();
-        case K::RegisterIndirectWithOffset:
-            return inst.getOffset() + getGPRValue<Ordinal>(inst.getABase());
+    const auto mode = inst.getAddressingMode();
+    // MEMA has only a 12-bit offset and an optional base. Never fetch a second word.
+    if (inst.isMEMA()) {
+        const auto offset = inst.getOffset();
+        if (mode == K::AbsoluteOffset) {
+            return offset;
+        }
+        return offset + getGPR(inst.getABase(), TreatAsRegister{}).getValue<Ordinal>();
+    }
+    // Guest addresses wrap modulo 2^32, including signed displacements.
+    Ordinal displacement = 0;
+    if (MEMInstruction::usesOptionalDisplacement(mode)) {
+        instructionLength_ = 8;
+        displacement = static_cast<Ordinal>(load(ip_.o + 4, TreatAsInteger{}));
+    }
+    switch (mode) {
         case K::RegisterIndirect:
             return getGPRValue<Ordinal>(inst.getABase());
         case K::IPWithDisplacement:
-            return static_cast<Ordinal>(displacement + ip_.getValue<Integer>() + 8);
+            return displacement + ip_.o + 8;
         case K::RegisterIndirectWithIndex:
             return getGPRValue<Ordinal>(inst.getABase()) + inst.scaleValue<Ordinal>(getGPRValue<Ordinal>(inst.getIndex()));
         case K::AbsoluteDisplacement:
-            return static_cast<Ordinal>(displacement);
+            return displacement;
         case K::RegisterIndirectWithDisplacement:
-            return static_cast<Ordinal>(getGPRValue<Integer>(inst.getABase()) + displacement);
+            return getGPRValue<Ordinal>(inst.getABase()) + displacement;
         case K::IndexWithDisplacement:
-            return static_cast<Ordinal>(inst.scaleValue<Integer>(getGPRValue<Integer>(inst.getIndex())) + displacement);
+            return inst.scaleValue<Ordinal>(getGPRValue<Ordinal>(inst.getIndex())) + displacement;
         case K::RegisterIndirectWithIndexAndDisplacement:
-            return static_cast<Ordinal>(getGPRValue<Integer>(inst.getABase())
-                    + inst.scaleValue<Integer>(getGPRValue<Integer>(inst.getIndex()))
-                            + displacement);
+            return getGPRValue<Ordinal>(inst.getABase())
+                    + inst.scaleValue<Ordinal>(getGPRValue<Ordinal>(inst.getIndex()))
+                    + displacement;
         default:
             return 0;
     }
@@ -1106,14 +1112,15 @@ Core::movt(const REGInstruction& inst) {
         // don't corrupt anything as we can't recover if we do!
         nextInstruction();
         return invalidOpcodeFault();
-    } else if (inst.src1IsLiteral()) {
-        setGPR(inst.getSrcDest(), inst.getSrc1(), TreatAsOrdinal{});
-        setGPR(inst.getSrcDest(), 1, 0, TreatAsOrdinal{});
-        setGPR(inst.getSrcDest(), 2, 0, TreatAsOrdinal{});
     } else {
-        moveGPR(inst.getSrcDest(), inst.getSrc1(), TreatAsOrdinal{});
-        moveGPR(inst.getSrcDest(), 1, inst.getSrc1(), 1, TreatAsOrdinal{});
-        moveGPR(inst.getSrcDest(), 2, inst.getSrc1(), 2, TreatAsOrdinal{});
+        auto& dest = getGPR(inst.getSrcDest(), TreatAsTripleRegister{});
+        if (inst.src1IsLiteral()) {
+            dest[0] = static_cast<Ordinal>(inst.getSrc1());
+            dest[1] = Ordinal{0};
+            dest[2] = Ordinal{0};
+        } else {
+            dest = getGPR(inst.getSrc1(), TreatAsTripleRegister{});
+        }
     }
     return std::nullopt;
 }
@@ -1124,16 +1131,13 @@ Core::movq(const REGInstruction& inst) {
         // don't corrupt anything as we can't recover if we do!
         nextInstruction();
         return invalidOpcodeFault();
-    } else if (inst.src1IsLiteral()) {
-        setGPR(inst.getSrcDest(), inst.getSrc1(), TreatAsOrdinal{});
-        setGPR(inst.getSrcDest(), 1, 0, TreatAsOrdinal{});
-        setGPR(inst.getSrcDest(), 2, 0, TreatAsOrdinal{});
-        setGPR(inst.getSrcDest(), 3, 0, TreatAsOrdinal{});
     } else {
-        moveGPR(inst.getSrcDest(), inst.getSrc1(), TreatAsOrdinal{});
-        moveGPR(inst.getSrcDest(), 1, inst.getSrc1(), 1, TreatAsOrdinal{});
-        moveGPR(inst.getSrcDest(), 2, inst.getSrc1(), 2, TreatAsOrdinal{});
-        moveGPR(inst.getSrcDest(), 3, inst.getSrc1(), 3, TreatAsOrdinal{});
+        auto& dest = getGPR(inst.getSrcDest(), TreatAsQuadRegister{});
+        if (inst.src1IsLiteral()) {
+            dest.setValue(static_cast<QuadOrdinal>(inst.getSrc1()), TreatAsQuadOrdinal{});
+        } else {
+            dest = getGPR(inst.getSrc1(), TreatAsQuadRegister{});
+        }
     }
     return std::nullopt;
 }
