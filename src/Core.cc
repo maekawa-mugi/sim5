@@ -909,16 +909,9 @@ Core::bbs(const Register& bitpos, const Register& against, int16_t displacement)
 }
 void
 Core::scanbit(Register& dest, Ordinal src1) noexcept {
-    dest.setValue<Ordinal>(0xFFFF'FFFF);
-    ac_.setConditionCode(0b000);
-    for (int i = 31; i >= 0; --i) {
-        if ((src1 & computeBitPosition(i)) != 0) {
-            dest.setValue<Ordinal>(i);
-            ac_.setConditionCode(0b010);
-            // the most significant bit wins
-            break;
-        }
-    }
+    // highestOne(0) == -1; i960 returns all ones and clears CC on a miss.
+    dest.setValue<Ordinal>(static_cast<Ordinal>(highestOne(src1)));
+    ac_.setConditionResult(src1 != 0);
 }
 void
 Core::chkbit(Ordinal bitpos, Ordinal src) noexcept {
@@ -927,16 +920,7 @@ Core::chkbit(Ordinal bitpos, Ordinal src) noexcept {
 }
 void
 Core::spanbit(Register& dest, Ordinal src1) noexcept {
-    dest.setValue<Ordinal>(0xFFFF'FFFF);
-    ac_.setConditionCode(0b000);
-    for (int i = 31; i >= 0; --i) {
-        if ((src1 & computeBitPosition(i)) == 0) {
-            dest.setValue<Ordinal>(i);
-            ac_.setConditionCode(0b010);
-            // the most significant bit wins
-            break;
-        }
-    }
+    scanbit(dest, ~src1);
 }
 
 void
