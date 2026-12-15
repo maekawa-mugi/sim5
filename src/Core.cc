@@ -772,8 +772,9 @@ Core::modi(Register& dest, Integer src1, Integer src2) {
             return std::nullopt;
         }
         auto numerator = src2;
-        auto result = numerator - ((numerator / denominator) * denominator);
-        if (((numerator * denominator) < 0) && (result != 0)) {
+        auto result = numerator % denominator;
+        // compare the signs, the product overflows
+        if (result != 0 && ((numerator < 0) != (denominator < 0))) {
             result += denominator;
         }
         dest.setValue<Integer>(result);

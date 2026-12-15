@@ -180,6 +180,17 @@ Core::performSelfTest() noexcept {
     auto makeOrdinalOperation = [genericOrdinalOperation](auto maker, auto doIt, auto name) {
         return genericOrdinalOperation(maker, doIt, name, doRandom, doRandom);
     };
+    // doRandom only gives 31 bits, so it never produces a negative value
+    auto doRandomFull = []() {
+        return static_cast<Ordinal>((static_cast<Ordinal>(rand()) << 17) ^ (static_cast<Ordinal>(rand()) << 1) ^ (rand() & 1));
+    };
+    auto doRandomFullDisallow0 = [doRandomFull]() {
+        while (true) {
+            if (auto r = doRandomFull(); r != 0) {
+                return r;
+            }
+        }
+    };
     auto runTest = [clearRegisters](auto fn) {
         return makeTestRunner(fn, clearRegisters, clearRegisters);
     };
@@ -228,6 +239,17 @@ Core::performSelfTest() noexcept {
                                                  [this](auto& dest, auto src1, auto src2) { modi(dest, src1, src2); },
                                                  ("modi INT_MIN mod -1"),
                                                  []() { return -1; }, []() { return static_cast<Integer>(0x8000'0000u); })),
+                        (genericIntegerOperation([](Integer src1, Integer src2, Integer) {
+                                                     int64_t denominator = src1, numerator = src2;
+                                                     int64_t result = numerator % denominator;
+                                                     if (result != 0 && ((numerator < 0) != (denominator < 0))) {
+                                                         result += denominator;
+                                                     }
+                                                     return static_cast<Integer>(result);
+                                                 },
+                                                 [this](auto& dest, auto src1, auto src2) { modi(dest, src1, src2); },
+                                                 ("modi"),
+                                                 doRandomFullDisallow0, doRandomFull)),
                         (genericOrdinalOperation([](Ordinal src1, Ordinal src2, Ordinal) { return src2 / src1; },
                                                  [this](auto& dest, auto src1, auto src2) { divo(dest, src1, src2); },
                                                  ("divo"),
