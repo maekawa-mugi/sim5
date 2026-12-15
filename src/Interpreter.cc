@@ -261,7 +261,7 @@ Core::doDispatchInternal() noexcept {
             scanbyte(static_cast<Ordinal>(getSrc1Register(_regInstruction)), static_cast<Ordinal>(getSrc2Register(_regInstruction)));
             break;
         case Opcodes::chkbit: // chkbit
-            ac_.setConditionResult((static_cast<Ordinal>(getSrc2Register(_regInstruction)) & computeBitPosition(static_cast<Ordinal>(getSrc1Register(_regInstruction)))) == 0 );
+            chkbit(static_cast<Ordinal>(getSrc1Register(_regInstruction)), static_cast<Ordinal>(getSrc2Register(_regInstruction)));
             break;
         case Opcodes::addc:
             addc(getGPR(_regInstruction.getSrcDest()), static_cast<Ordinal>(getSrc1Register(_regInstruction)), static_cast<Ordinal>(getSrc2Register(_regInstruction)));

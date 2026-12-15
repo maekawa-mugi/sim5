@@ -221,6 +221,19 @@ Core::performSelfTest() noexcept {
         return exec(0) && exec(0xFFFF'FFFF) && exec(1) && exec(0x8000'0000) && exec(0x8000'0001) &&
                exec(0x0000'F000) && exec(0x7FFF'FFFF) && exec(doRandomFull()) && exec(doRandomFull()) && exec(doRandomFull());
     };
+    auto testChkbitOperation = [this, doRandomFull]() {
+        auto exec = [this](Ordinal bitpos, Ordinal value) noexcept {
+            ac_.arith.conditionCode = 0b101;
+            chkbit(bitpos, value);
+            // only the low five bits of the position count
+            auto set = ((static_cast<uint64_t>(value) >> (bitpos % 32)) & 1) != 0;
+            return ac_.getConditionCode() == (set ? 0b010 : 0b000);
+        };
+        auto value = doRandomFull();
+        return exec(0, 1) && exec(0, 0) && exec(1, 1) && exec(31, 0x8000'0000) && exec(31, 0x7FFF'FFFF) &&
+               exec(32, 1) && exec(33, 2) && exec(255, 0x8000'0000) && exec(256, 1) && exec(0xFFFF'FFFF, 0x8000'0000) &&
+               exec(doRandomFull(), value) && exec(doRandomFull(), ~value) && exec(doRandomFull(), doRandomFull());
+    };
     auto runTest = [clearRegisters](auto fn) {
         return makeTestRunner(fn, clearRegisters, clearRegisters);
     };
@@ -230,6 +243,7 @@ Core::performSelfTest() noexcept {
                         testScanbyteOperation,
                         testCompares,
                         testScanbitOperations,
+                        testChkbitOperation,
                         (makeOrdinalOperation([this](Ordinal bitpos, Ordinal src, Ordinal) {
                                                   // implement it separately for comparison purposes
                                                   ac_.arith.conditionCode = random() & 0b111;

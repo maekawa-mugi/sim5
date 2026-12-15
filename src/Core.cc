@@ -913,6 +913,11 @@ Core::scanbit(Register& dest, Ordinal src1) noexcept {
     }
 }
 void
+Core::chkbit(Ordinal bitpos, Ordinal src) noexcept {
+    // the condition code is 010 when the bit is set and 000 when it is clear
+    ac_.setConditionResult((src & computeBitPosition(bitpos)) != 0);
+}
+void
 Core::spanbit(Register& dest, Ordinal src1) noexcept {
     dest.setValue<Ordinal>(0xFFFF'FFFF);
     ac_.setConditionCode(0b000);

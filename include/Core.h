@@ -1165,6 +1165,7 @@ private:
     void synmovq(const Register& dest, Ordinal src) ;
     void scanbit(Register& dest, Ordinal src) noexcept;
     void spanbit(Register& dest, Ordinal src) noexcept;
+    void chkbit(Ordinal bitpos, Ordinal src) noexcept;
     void branch(Integer displacement) noexcept;
     void branchConditional(bool condition, Integer displacement) noexcept;
     void scanbyte(Ordinal src1, Ordinal src2) ;
