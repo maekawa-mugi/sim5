@@ -23,6 +23,9 @@
 #define _XOPEN_SOURCE 600
 #include "Core.h"
 #include <string>
+#include <bit>
+#include <cstdlib>
+#include <memory>
 #include <iostream>
 #include <stdexcept>
 #include <thread>
@@ -61,26 +64,36 @@ namespace {
         X(QuadOrdinal);
 #undef X
     };
-    std::unique_ptr<uint8_t[]> physicalMemory;
+    struct FreeRAM {
+        void operator()(uint8_t* p) const noexcept { std::free(p); }
+    };
+    std::unique_ptr<uint8_t[], FreeRAM> physicalMemory;
     std::chrono::time_point startup = std::chrono::system_clock::now();
     //bool* tagBits = nullptr;
 } // end namespace
 void
-Core::nonPortableBegin() noexcept {
+Core::nonPortableBegin() {
     if (!physicalMemory) {
-        // allocate 4 gigabytes of memory
-        physicalMemory = std::make_unique<uint8_t[]>((0x1'0000'0000));
+        // Ask the allocator for zeroed storage so it can use demand-zero pages.
+        // Keep the entire guest address space reserved, including MMIO backing.
+        static_assert(sizeof(std::size_t) > sizeof(Address));
+        physicalMemory.reset(static_cast<uint8_t*>(std::calloc(0x1'0000'0000ULL, 1)));
+        if (!physicalMemory) {
+            throw std::runtime_error("Cannot allocate 4 GiB of simulated memory");
+        }
     }
-    //if (!tagBits) {
-    //    // tagBits are aligned to 32-bit boundaries
-    //    tagBits = new bool[(0x1'0000'0000) >> 2]();
-    //}
-
-
-    // setup the
 }
 
-
+ByteOrdinal*
+Core::plainRAM(Address address, Ordinal length) noexcept {
+    // Reject wrapping ranges and all I/O and CPU-reserved addresses.
+    constexpr Address limit = 0xfe00'0000;
+    if (std::endian::native != std::endian::little ||
+        address >= limit || length > limit - address) {
+        return nullptr;
+    }
+    return physicalMemory.get() + address;
+}
 
 void
 Core::lockBus() noexcept {

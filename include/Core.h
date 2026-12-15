@@ -1028,7 +1028,7 @@ public:
  * @brief Holds onto two separate register frames
  */
 public:
-    void begin() noexcept;
+    void begin();
     BootResult start() noexcept;
     void cycle() noexcept;
     void dispatchExternalInterrupt(uint8_t intr) noexcept;
@@ -1617,8 +1617,9 @@ protected:
         return compose(f, g, compose(h, i));
     }
 private:
+    [[nodiscard]] static ByteOrdinal* plainRAM(Address address, Ordinal length) noexcept;
     bool runNonPortableSelfTests() noexcept;
-    void nonPortableBegin() noexcept;
+    void nonPortableBegin();
 private:
     // fault handling components
     void pushFaultRecord(Address baseStorageAddress, const FaultRecord& record) noexcept;

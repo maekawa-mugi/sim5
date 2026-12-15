@@ -373,7 +373,7 @@ Core::getSrc2Register(const COBRInstruction& inst) const noexcept {
 
 
 void
-Core::begin() noexcept {
+Core::begin() {
     // so we need to do any sort of processor setup here
     ip_.clear();
     for (int i = 0; i < 32; ++i) {
