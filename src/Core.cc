@@ -1026,12 +1026,13 @@ Core::addc(Register& dest, Ordinal src1, Ordinal src2) {
 }
 void
 Core::subc(Register& dest, Ordinal src1, Ordinal src2) {
-    LongOrdinal result = static_cast<LongOrdinal>(src2) - static_cast<LongOrdinal>(src1) - 1;
-    result += (ac_.getCarryBit() ? 1 : 0);
+    // src2 - src1 - 1 + C is src2 + ~src1 + C. The carry out is the adder's carry (not the borrow)
+    // and overflow follows the addition rule for src2 and ~src1.
+    LongOrdinal result = static_cast<LongOrdinal>(src2) + static_cast<LongOrdinal>(~src1) + (ac_.getCarryBit() ? 1 : 0);
     dest.setValue<Ordinal>(result);
     arithmeticWithCarryGeneric(static_cast<Ordinal>(result >> 32),
                                mostSignificantBit(src2),
-                               mostSignificantBit(src1),
+                               !mostSignificantBit(src1),
                                mostSignificantBit(dest.getValue<Ordinal>()));
 }
 OptionalFaultRecord

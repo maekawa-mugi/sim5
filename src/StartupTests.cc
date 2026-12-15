@@ -234,6 +234,23 @@ Core::performSelfTest() noexcept {
                exec(32, 1) && exec(33, 2) && exec(255, 0x8000'0000) && exec(256, 1) && exec(0xFFFF'FFFF, 0x8000'0000) &&
                exec(doRandomFull(), value) && exec(doRandomFull(), ~value) && exec(doRandomFull(), doRandomFull());
     };
+    auto testSubcOperation = [this, doRandomFull]() {
+        auto exec = [this](Ordinal src1, Ordinal src2, bool carryIn) noexcept {
+            auto& dest = getGPR(GlobalRegisterBase + 0);
+            ac_.arith.conditionCode = carryIn ? 0b010 : 0b000;
+            subc(dest, src1, src2);
+            auto expected = static_cast<Ordinal>(src2 - src1 - 1 + (carryIn ? 1 : 0));
+            // no borrow means carry
+            auto carryOut = src2 > src1 || (carryIn && src2 == src1);
+            auto overflow = ((src2 >> 31) != (src1 >> 31)) && ((expected >> 31) != (src2 >> 31));
+            return static_cast<Ordinal>(dest) == expected &&
+                   ac_.getConditionCode() == ((carryOut ? 0b010 : 0) | (overflow ? 0b001 : 0));
+        };
+        auto exec2 = [exec](Ordinal src1, Ordinal src2) noexcept { return exec(src1, src2, false) && exec(src1, src2, true); };
+        return exec2(0, 0) && exec2(1, 0) && exec2(0, 1) && exec2(5, 5) && exec2(0x8000'0000, 0x7FFF'FFFF) &&
+               exec2(0x7FFF'FFFF, 0x8000'0000) && exec2(0xFFFF'FFFF, 0) && exec2(0, 0xFFFF'FFFF) &&
+               exec2(doRandomFull(), doRandomFull()) && exec2(doRandomFull(), doRandomFull()) && exec2(doRandomFull(), doRandomFull());
+    };
     auto runTest = [clearRegisters](auto fn) {
         return makeTestRunner(fn, clearRegisters, clearRegisters);
     };
@@ -244,6 +261,7 @@ Core::performSelfTest() noexcept {
                         testCompares,
                         testScanbitOperations,
                         testChkbitOperation,
+                        testSubcOperation,
                         (makeOrdinalOperation([this](Ordinal bitpos, Ordinal src, Ordinal) {
                                                   // implement it separately for comparison purposes
                                                   ac_.arith.conditionCode = random() & 0b111;
