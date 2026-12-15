@@ -26,11 +26,26 @@
 #include "BinaryOperations.h"
 #include <cstring>
 
+namespace {
+    // Avoid library calls and their bounds checks for a few bytes.
+    constexpr Ordinal minStringBytes = 8;
+    constexpr Ordinal minFillBytes = 32;
+}
 
 void
 Core::cmpstr(Ordinal src1Address, Ordinal src2Address, Ordinal len) noexcept {
+    // These are counted byte strings, not NUL-terminated strings.
+    if (len >= minStringBytes) {
+        auto* left = plainRAM(src1Address, len);
+        auto* right = plainRAM(src2Address, len);
+        if (left && right) {
+            const int first = left[0] - right[0];
+            const int order = first ? first : std::memcmp(left + 1, right + 1, len - 1);
+            ac_.arith.conditionCode = order < 0 ? 0b100 : order > 0 ? 0b001 : 0b010;
+            return;
+        }
+    }
     ac_.arith.conditionCode = 0b010;
-    /// @todo figure out how to accelerate this to use strncmp instead of doing this manually
     for (Ordinal i = 0; i < len; ++i) {
         auto a = load(src1Address + i, TreatAsByteOrdinal {});
         auto b = load(src2Address + i, TreatAsByteOrdinal {});
@@ -49,15 +64,22 @@ Core::movstr(Ordinal destAddress, Ordinal srcAddress, Ordinal len) noexcept {
     // copy in reverse to make sure that no byte of the source string is overwritten before it is copied into the
     // destination string. If it is guaranteed that there are no overlaps, the movqstr instruction performs this operation
     // faster.
-    /// @todo figure out how to accelerate this to use strncpy instead of doing this manually
     if (srcAddress <= destAddress) {
+        if (len >= minStringBytes) {
+            auto* dst = plainRAM(destAddress, len);
+            auto* src = plainRAM(srcAddress, len);
+            if (dst && src) {
+                std::memmove(dst, src, len);
+                return;
+            }
+        }
         using K = TreatAsByteOrdinal;
         // original pseudo code for this path:
         // for i in 1 .. len loop
         //  byte(dst + len - i) <- byte(src + len - i)
         // end loop;
-        for (Ordinal i = 1; i <= len; ++i) {
-            store(destAddress + len - i, load(srcAddress + len - i, K{}), K{});
+        for (Ordinal i = len; i != 0; --i) {
+            store(destAddress + i - 1, load(srcAddress + i - 1, K{}), K{});
         }
     } else {
         movqstr(destAddress, srcAddress, len);
@@ -66,7 +88,15 @@ Core::movstr(Ordinal destAddress, Ordinal srcAddress, Ordinal len) noexcept {
 
 void
 Core::movqstr(Ordinal destAddress, Ordinal srcAddress, Ordinal len) noexcept {
-    /// @todo figure out how to accelerate this to use strncpy instead of doing this manually
+    // Preserve the forward propagation of bytes when dst starts inside src.
+    if (len >= minStringBytes && (destAddress <= srcAddress || destAddress - srcAddress >= len)) {
+        auto* dst = plainRAM(destAddress, len);
+        auto* src = plainRAM(srcAddress, len);
+        if (dst && src) {
+            std::memmove(dst, src, len);
+            return;
+        }
+    }
     using K = TreatAsByteOrdinal;
     for (Ordinal i = 0; i < len; ++i) {
         store(destAddress + i, load(srcAddress + i, K{}), K{});
@@ -75,6 +105,17 @@ Core::movqstr(Ordinal destAddress, Ordinal srcAddress, Ordinal len) noexcept {
 
 void
 Core::fill(Ordinal dest, Ordinal value, Ordinal len) noexcept {
+    if (auto* bytes = len >= minFillBytes ? plainRAM(dest, len) : nullptr) {
+        // Repeat a little-endian 32-bit pattern, including any partial tail.
+        const Ordinal whole = len - len % sizeof(value);
+        for (Ordinal i = 0; i < whole; i += sizeof(value)) {
+            std::memcpy(bytes + i, &value, sizeof(value));
+        }
+        if (whole != len) {
+            std::memcpy(bytes + whole, &value, len - whole);
+        }
+        return;
+    }
     Ordinal numWords = len / 4;
     for (Ordinal i = 0; i < numWords; ++i)  {
         store(dest + (i * 4), value, TreatAsOrdinal{});
