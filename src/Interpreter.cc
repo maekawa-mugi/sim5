@@ -23,8 +23,10 @@
 
 #include "Types.h"
 #include "Core.h"
+#include "NativeMemory.h"
 #include "BinaryOperations.h"
 #include "Disassembly.h"
+#include <cstring>
 #include <iostream>
 
 OptionalFaultRecord
@@ -543,20 +545,33 @@ Core::cycle() noexcept {
 
 void
 Core::runFor(LongOrdinal count) noexcept {
+    // The native backing allocation is stable across the batch. Keep only
+    // its base: guest stores can change code, the PRCB or priorities at any time.
+    const auto* ram = plainRAM(0, NativeMemory::ramEnd);
+    const auto fetch = [this, ram](Address address) noexcept -> Ordinal {
+        // A fixed-width fetch needs just one bounds comparison.
+        if (address <= NativeMemory::ramEnd - sizeof(Ordinal) && ram) [[likely]] {
+            Ordinal value;
+            std::memcpy(&value, ram + address, sizeof(value));
+            return value;
+        }
+        return load(address, TreatAsOrdinal{});
+    };
+
     for (LongOrdinal i = 0; i < count; ++i) {
         instructionInProgress_ = true;
-        instruction_.setValue(load(ip_.a, TreatAsOrdinal{}), TreatAsOrdinal{});
+        instruction_.setValue(fetch(ip_.a), TreatAsOrdinal{});
         instructionLength_ = 4;
         advanceInstruction_ = true;
-        if (auto result = doDispatchInternal(); result) {
+        if (auto result = doDispatchInternal(); result) [[unlikely]] {
             generateFault(*result);
         }
-        if (advanceInstruction_) {
+        if (advanceInstruction_) [[likely]] {
             nextInstruction();
         }
         instructionInProgress_ = false;
 
-        checkForPendingInterrupts();
+        checkForPendingInterrupts(fetch);
 
         // according to the blue book they use a counter modulo 8 as a pseudo-random source
         // let's add it in ours as well for whatever we want!

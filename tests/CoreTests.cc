@@ -90,6 +90,18 @@ void testRegisters() {
     expect(20, 2, "SETBIT modulo 32");
 }
 
+void testInstructionFetch() {
+    TestCore core{};
+    core.boot();
+    core.store<Ordinal>(ip, op(Op::lda, 16, 0x3000));
+    core.store<Ordinal>(ip + 4, op(Op::lda, 17, 42));
+    core.store<Ordinal>(ip + 8, op(Op::st, 16, ip + 12)); // rewrite next instruction
+    core.store<Ordinal>(ip + 12, op(Op::lda, 17, 0));
+    core.store<Ordinal>(ip + 16, op(Op::st, 17, out));
+    core.runFor(4);
+    check(core.load<Ordinal>(out) == 42, "self-modifying code inside runFor");
+}
+
 void testWindows() {
     TestCore core{};
     core.boot();
@@ -113,5 +125,6 @@ void testWindows() {
 
 int main() {
     testRegisters();
+    testInstructionFetch();
     testWindows();
 }

@@ -22,6 +22,7 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define _XOPEN_SOURCE 600
 #include "Core.h"
+#include "NativeMemory.h"
 #include <string>
 #include <bit>
 #include <cstdlib>
@@ -87,10 +88,7 @@ Core::nonPortableBegin() {
 
 ByteOrdinal*
 Core::plainRAM(Address address, Ordinal length) noexcept {
-    // Reject wrapping ranges and all I/O and CPU-reserved addresses.
-    constexpr Address limit = 0xfe00'0000;
-    if (std::endian::native != std::endian::little ||
-        address >= limit || length > limit - address) {
+    if (std::endian::native != std::endian::little || !NativeMemory::inRAM(address, length)) {
         return nullptr;
     }
     return physicalMemory.get() + address;
@@ -213,7 +211,7 @@ namespace {
     template<typename T>
     T load(Address address, TreatAs<T>) {
         // Classify the common RAM range with one unsigned comparison.
-        if (address < 0xfe00'0000u) {
+        if (address < NativeMemory::ramEnd) {
             return readRAM<T>(address);
         }
         if (address < 0xff00'0000u) {
@@ -223,7 +221,7 @@ namespace {
     }
     template<typename T>
     void store(Address address, T value, TreatAs<T>) {
-        if (address < 0xfe00'0000u) {
+        if (address < NativeMemory::ramEnd) {
             writeRAM(address, value);
         } else if (address < 0xff00'0000u) {
             ioStore<T>(address, value, TreatAs<T>{});

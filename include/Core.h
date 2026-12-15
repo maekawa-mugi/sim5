@@ -1692,7 +1692,8 @@ private:
     [[nodiscard]] inline Ordinal getProcessorControls() const noexcept { return getFromPRCB<4>(); }
     [[nodiscard]] inline Ordinal getCurrentProcessSegmentSelector() const noexcept { return getFromPRCB<12>(); }
     [[nodiscard]] inline Ordinal getDispatchPortSegmentSelector() const noexcept { return getFromPRCB<16>(); }
-    [[nodiscard]] inline Address getInterruptTablePointer() const noexcept { return getFromPRCB<20>(); }
+    static constexpr uint8_t interruptTableOffset = 20;
+    [[nodiscard]] inline Address getInterruptTablePointer() const noexcept { return getFromPRCB<interruptTableOffset>(); }
     [[nodiscard]] inline Address getInterruptStackAddress() const noexcept { return getFromPRCB<24>(); }
     [[nodiscard]] inline Address getSystemProcedureTableSegmentSelector() const noexcept { return getFromPRCB<36>(); }
     [[nodiscard]] inline Address getFaultTableBaseAddress() const noexcept { return getFromPRCB<40>(); }
@@ -1761,13 +1762,17 @@ private: // interrupt related
     [[nodiscard]] ByteOrdinal getHighestPostedInterruptVectorForPriority(uint8_t priority) const;
     void serviceInterrupt(InterruptVector vector);
     void servicePendingInterrupt(Ordinal pendingPriorities);
-    void checkForPendingInterrupts() {
+    void checkForPendingInterrupts(const auto& fetch) {
         if (instructionInProgress_) return;
         // Poll on every instruction boundary. The guest can rewrite either
         // the PRCB pointer or the table directly, even without postInterrupt().
-        if (auto pending = getInterruptPendingPriorities(); pending != 0) {
+        const auto table = fetch(prcbAddress_ + interruptTableOffset);
+        if (auto pending = fetch(table); pending != 0) [[unlikely]] {
             servicePendingInterrupt(pending);
         }
+    }
+    void checkForPendingInterrupts() {
+        checkForPendingInterrupts([this](Address address) { return load<Ordinal>(address); });
     }
 private:
     void localReturn();
