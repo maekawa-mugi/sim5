@@ -153,6 +153,11 @@ Core::performSelfTest() noexcept {
         return [this, maker, doIt, converter, genSrc1, genSrc2, name](ByteOrdinal gpr0 = random() & 0b11111,
                                                                 ByteOrdinal gpr1 = random() & 0b11111,
                                                                 ByteOrdinal gpr2 = random() & 0b11111) -> bool {
+            // The two generators may require different values (e.g. INT_MIN / -1).
+            // Don't overwrite the first input if both random draws picked the same GPR.
+            if (gpr0 == gpr1) {
+                gpr1 = (gpr1 + 1) & 0b11111;
+            }
             auto rs0 = converter(genSrc1());
             auto rs1 = converter(genSrc2());
             auto& src1 = getGPR(gpr0);
