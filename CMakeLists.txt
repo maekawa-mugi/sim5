@@ -75,9 +75,10 @@ target_include_directories(nativecore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
 
 include(CTest)
 if(BUILD_TESTING)
-    foreach(test IN ITEMS CoreTests MemoryTests InterruptTests)
+    foreach(test IN ITEMS CoreTests MemoryTests InterruptTests BootImageTests)
         add_executable(${test} tests/${test}.cc)
         target_link_libraries(${test} PRIVATE core960 nativecore)
         add_test(NAME ${test} COMMAND ${test})
     endforeach()
+    target_include_directories(BootImageTests PRIVATE cmd/sim5)
 endif()

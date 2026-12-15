@@ -27,6 +27,7 @@
 #include <bit>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <iostream>
 #include <stdexcept>
@@ -339,13 +340,28 @@ installToMainMemory(std::istream& stream, Address baseAddress) {
 }
 void
 installToMainMemory(Address baseAddress, const char* data, Address size) {
-    for (auto addr = 0; addr < size; ++addr) {
+    if (!size) return;
+    if (NativeMemory::inRAM(baseAddress, size)) {
+        auto* dst = physicalMemory.get() + baseAddress;
+        // If data aliases RAM, keep the original forward-copy semantics.
+        const std::less_equal<const void*> beforeOrAt;
+        if (beforeOrAt(data + size, dst) || beforeOrAt(dst + size, data)) {
+            std::memcpy(dst, data, size);
+            return;
+        }
+    }
+    for (Address addr = 0; addr < size; ++addr) {
         store8(baseAddress + addr, data[addr], TreatAsByteOrdinal{});
     }
 }
 void
 clearMainMemory(Address baseAddress, Address size) {
-    for (auto addr = 0; addr < size; ++addr) {
+    if (!size) return;
+    if (NativeMemory::inRAM(baseAddress, size)) {
+        std::memset(physicalMemory.get() + baseAddress, 0, size);
+        return;
+    }
+    for (Address addr = 0; addr < size; ++addr) {
         store8(baseAddress + addr, 0, TreatAsByteOrdinal{});
     }
 }

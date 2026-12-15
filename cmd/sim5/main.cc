@@ -25,11 +25,11 @@
 // Created by jwscoggins on 8/21/21.
 //
 #include "Core.h"
+#include "BootImage.h"
 #include <iostream>
 #include <boost/program_options.hpp>
 #include <filesystem>
 #include <fstream>
-#include <elfio/elfio.hpp>
 
 
 int
@@ -68,37 +68,9 @@ main(int argc, char** argv) {
                     std::cout << "provided ELF is not an i960 ELF!" << std::endl;
                     return 1;
                 } 
-                // we need to read each section and look for the important
-                // parts to install into memory
-                // there are three sections we absolutely need
-                // they are .boot_words, .text, and .bss
-                for (const auto& section : reader.sections) {
-                    std::string name{section->get_name()};
-                    auto baseAddress = section->get_address();
-                    auto size = section->get_size();
-#if 0
-                    std::cout << "section: " << name<< std::endl;
-                    std::cout << "\tbase address: 0x" << std::hex << baseAddress << std::endl;
-                    std::cout << "\tsize: 0x" << std::hex << size << std::endl;
-#endif
-                    if (section->get_flags() & ELFIO::SHF_ALLOC) {
-                        switch (section->get_type()) {
-                            case ELFIO::SHT_PROGBITS:
-                                //std::cout << "\t\tinstall to memory" << std::endl;
-                                installToMainMemory(baseAddress, section->get_data(), size);
-                                break;
-                            case ELFIO::SHT_NOBITS:
-                                //std::cout << "\t\t clear memory " << std::endl;
-                                clearMainMemory(baseAddress, size);
-                                break;
-                            default:
-                                //std::cout << "\t\tdo nothing" << std::endl;
-                                break;
-
-                        }
-                    } else {
-                        //std::cout << "\t\tnot sure what to do with it" << std::endl;
-                    }
+                if (!installInitialImage(reader)) {
+                    std::cerr << "Could not read ELF section data" << std::endl;
+                    return 1;
                 }
             } else {
                 std::cout << "could not open " << path << std::endl;
