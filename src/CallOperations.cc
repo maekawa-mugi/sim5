@@ -22,6 +22,7 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "Types.h"
 #include "Core.h"
+#include <cstring>
 
 void
 Core::enterCall(Ordinal previousFP, Ordinal newFP) {
@@ -217,12 +218,31 @@ Core::flushreg() {
 }
 void
 Core::saveRegisterFrame(const RegisterFrame& theFrame, Address baseAddress) {
+    // RegisterFrame is not trivially copyable. Marshal its sixteen words
+    // explicitly so the host can combine the transfer without aliasing it.
+    Ordinal words[16];
+    if (auto* ram = plainRAM(baseAddress, sizeof(words))) {
+        for (auto i = 0; i < 16; ++i) {
+            words[i] = theFrame.get(i, TreatAsRegister{}).getValue(TreatAsOrdinal{});
+        }
+        std::memcpy(ram, words, sizeof(words));
+        return;
+    }
+    // Preserve the order and width of individual device transactions.
     for (auto i = 0; i < 16; ++i, baseAddress += 4) {
         store<Ordinal>(baseAddress, theFrame.get(i, TreatAsRegister{}).getValue(TreatAsOrdinal{}));
     }
 }
 void
 Core::restoreRegisterFrame(RegisterFrame& theFrame, Address baseAddress) {
+    Ordinal words[16];
+    if (const auto* ram = plainRAM(baseAddress, sizeof(words))) {
+        std::memcpy(words, ram, sizeof(words));
+        for (auto i = 0; i < 16; ++i) {
+            theFrame.get(i, TreatAsRegister{}).setValue(words[i], TreatAsOrdinal{});
+        }
+        return;
+    }
     for (auto i = 0; i < 16; ++i, baseAddress += 4) {
         theFrame.get(i, TreatAsRegister{}).setValue(load<Ordinal>(baseAddress), TreatAsOrdinal {});
     }

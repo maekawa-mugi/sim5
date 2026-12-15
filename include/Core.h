@@ -1010,9 +1010,64 @@ public:
         [[nodiscard]] RegisterFrame& getUnderlyingFrame() noexcept { return _theFrame; }
         [[nodiscard]] const RegisterFrame& getUnderlyingFrame() const noexcept { return _theFrame; }
         void relinquishOwnership() noexcept;
-        void relinquishOwnership(SaveRegistersFunction saveRegisters);
-        void takeOwnership(Address newFP, SaveRegistersFunction saveRegisters);
-        void restoreOwnership(Address newFP, SaveRegistersFunction saveRegisters, RestoreRegistersFunction restoreRegisters);
+        void relinquishOwnership(auto saveRegisters) {
+            if (_valid) {
+                DEBUG_LOG_LEVEL(2) {
+                    std::cout << __PRETTY_FUNCTION__ << ": saving to 0x" << std::hex << _targetFramePointer << std::endl;
+                }
+                saveRegisters(_theFrame, _targetFramePointer);
+            }
+            relinquishOwnership();
+        }
+        void takeOwnership(Address newFP, auto saveRegisters) {
+            DEBUG_ENTER_FUNCTION;
+            if (valid()) {
+                DEBUG_LOG_LEVEL(2) {
+                    std::cout << __PRETTY_FUNCTION__ << ": saving to 0x" << std::hex << _targetFramePointer << std::endl;
+                }
+                saveRegisters(_theFrame, _targetFramePointer);
+            }
+            _valid = true;
+            synchronizeOwnership(newFP);
+            // don't clear out the registers
+            DEBUG_LEAVE_FUNCTION;
+        }
+        void restoreOwnership(Address newFP, auto saveRegisters, auto restoreRegisters) {
+            DEBUG_ENTER_FUNCTION;
+            DEBUG_LOG_LEVEL(2) {
+                std::cout << __PRETTY_FUNCTION__ << ": &this: 0x" << std::hex << reinterpret_cast<uintptr_t>(this) << std::endl;
+                std::cout << __PRETTY_FUNCTION__ << ": newFramePointer is 0x" << std::hex << newFP << std::endl;
+            }
+            if (valid()) {
+                DEBUG_LOG_LEVEL(2) {
+                    std::cout << __PRETTY_FUNCTION__ << ": targetFramePointer currently 0x" << std::hex << _targetFramePointer << std::endl;
+                    std::cout << __PRETTY_FUNCTION__ << ": Current frame is valid" << std::endl;
+                }
+                // okay we have something valid in there right now, so we need to determine if it is valid or not
+                if (newFP == _targetFramePointer) {
+                    DEBUG_LOG_LEVEL(2) {
+                        std::cout << __PRETTY_FUNCTION__ << ": match found!" << std::endl;
+                    }
+                    // okay so we got a match, great!
+                    // just leave early
+                    DEBUG_LEAVE_FUNCTION;
+                    return;
+                }
+                DEBUG_LOG_LEVEL(2) {
+                    std::cout << __PRETTY_FUNCTION__ << ": no match found!" << std::endl;
+                    std::cout << __PRETTY_FUNCTION__ << ": saving to 0x" << std::hex << getAddress() << std::endl;
+                }
+                // got a mismatch, so spill this frame to memory first
+                saveRegisters(getUnderlyingFrame(), getAddress());
+            }
+            DEBUG_LOG_LEVEL(2) {
+                std::cout << __PRETTY_FUNCTION__ << ": Setting up frame!" << std::endl;
+            }
+            _valid = true;
+            synchronizeOwnership(newFP);
+            restoreRegisters(getUnderlyingFrame(), getAddress());
+            DEBUG_LEAVE_FUNCTION;
+        }
         void clear() noexcept;
         /**
          * Makes sure that this set has an up to date frame pointer
