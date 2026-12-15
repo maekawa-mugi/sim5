@@ -193,6 +193,34 @@ Core::performSelfTest() noexcept {
     };
     // counts from 0 to 39 go through the in range and out of range cases evenly
     auto doRandomCount = []() { return static_cast<Integer>(rand() % 40); };
+    auto testScanbitOperations = [this, doRandomFull]() {
+        // scanbit finds the most significant set bit, spanbit the most significant clear bit
+        auto exec = [this](Ordinal value) noexcept {
+            auto& dest = getGPR(GlobalRegisterBase + 0);
+            auto check = [this, &dest, value](bool span) noexcept {
+                auto searched = span ? ~value : value;
+                ac_.arith.conditionCode = 0b101;
+                if (span) {
+                    spanbit(dest, value);
+                } else {
+                    scanbit(dest, value);
+                }
+                if (searched == 0) {
+                    return static_cast<Ordinal>(dest) == 0xFFFF'FFFF && ac_.getConditionCode() == 0b000;
+                }
+                Ordinal expected = 0;
+                for (Ordinal i = 0; i < 32; ++i) {
+                    if ((searched >> i) & 1) {
+                        expected = i;
+                    }
+                }
+                return static_cast<Ordinal>(dest) == expected && ac_.getConditionCode() == 0b010;
+            };
+            return check(false) && check(true);
+        };
+        return exec(0) && exec(0xFFFF'FFFF) && exec(1) && exec(0x8000'0000) && exec(0x8000'0001) &&
+               exec(0x0000'F000) && exec(0x7FFF'FFFF) && exec(doRandomFull()) && exec(doRandomFull()) && exec(doRandomFull());
+    };
     auto runTest = [clearRegisters](auto fn) {
         return makeTestRunner(fn, clearRegisters, clearRegisters);
     };
@@ -201,6 +229,7 @@ Core::performSelfTest() noexcept {
                         testRegisters,
                         testScanbyteOperation,
                         testCompares,
+                        testScanbitOperations,
                         (makeOrdinalOperation([this](Ordinal bitpos, Ordinal src, Ordinal) {
                                                   // implement it separately for comparison purposes
                                                   ac_.arith.conditionCode = random() & 0b111;

@@ -907,6 +907,8 @@ Core::scanbit(Register& dest, Ordinal src1) noexcept {
         if ((src1 & computeBitPosition(i)) != 0) {
             dest.setValue<Ordinal>(i);
             ac_.setConditionCode(0b010);
+            // the most significant bit wins
+            break;
         }
     }
 }
@@ -918,6 +920,8 @@ Core::spanbit(Register& dest, Ordinal src1) noexcept {
         if ((src1 & computeBitPosition(i)) == 0) {
             dest.setValue<Ordinal>(i);
             ac_.setConditionCode(0b010);
+            // the most significant bit wins
+            break;
         }
     }
 }
