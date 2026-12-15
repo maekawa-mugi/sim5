@@ -32,6 +32,7 @@
 #include <optional>
 #include <variant>
 #include <cfenv>
+#include <type_traits>
 #include "Types.h"
 #include "IAC.h"
 #include "BinaryOperations.h"
@@ -1400,6 +1401,13 @@ private:
         if (result) {
             return result;
         } else {
+            if constexpr (std::is_signed_v<Q>) {
+                // INT_MIN % -1 traps on the host, the guest result is 0
+                if (src1 == -1) {
+                    dest.setValue<Q>(0);
+                    return std::nullopt;
+                }
+            }
             // taken from the i960Sx manual
             dest.setValue<Q>(src2 % src1);
             return std::nullopt;
@@ -1414,6 +1422,13 @@ private:
         if (result) {
             return result;
         } else {
+            if constexpr (std::is_signed_v<Q>) {
+                // INT_MIN / -1 traps on the host, the guest result wraps to INT_MIN
+                if (src1 == -1) {
+                    dest.setValue<Q>(static_cast<Q>(0u - static_cast<Ordinal>(src2)));
+                    return std::nullopt;
+                }
+            }
             dest.setValue<Q>(src2 / src1);
             return std::nullopt;
         }

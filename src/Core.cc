@@ -765,6 +765,12 @@ Core::modi(Register& dest, Integer src1, Integer src2) {
         dest.setValue<Ordinal>(0);
         return zeroDivideFault();
     } else {
+        if (denominator == -1) {
+            // INT_MIN / -1 traps on the host, the guest result is 0
+            dest.setValue<Integer>(0);
+            nextInstruction();
+            return std::nullopt;
+        }
         auto numerator = src2;
         auto result = numerator - ((numerator / denominator) * denominator);
         if (((numerator * denominator) < 0) && (result != 0)) {
