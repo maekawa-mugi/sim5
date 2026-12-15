@@ -47,8 +47,10 @@ Core::modify(Register& regDest, Ordinal src1o, Ordinal src2o) {
 void
 Core::extract(Register& regDest, Ordinal bitpos, Ordinal len) {
     // taken from the Hx manual as it isn't insane
-    auto actualBitpos = bitpos > 32 ? 32 : bitpos;
-    regDest.setValue<Ordinal>((static_cast<Ordinal>(regDest) >> actualBitpos) & ~(0xFFFF'FFFF << len));
+    // shifting by 32 or more is undefined in C++, so spell out what the instruction does
+    Ordinal shifted = bitpos >= 32 ? 0 : (static_cast<Ordinal>(regDest) >> bitpos);
+    Ordinal mask = len >= 32 ? 0xFFFF'FFFF : ~(0xFFFF'FFFFu << len);
+    regDest.setValue<Ordinal>(shifted & mask);
 }
 
 

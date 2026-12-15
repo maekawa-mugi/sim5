@@ -251,6 +251,26 @@ Core::performSelfTest() noexcept {
                exec2(0x7FFF'FFFF, 0x8000'0000) && exec2(0xFFFF'FFFF, 0) && exec2(0, 0xFFFF'FFFF) &&
                exec2(doRandomFull(), doRandomFull()) && exec2(doRandomFull(), doRandomFull()) && exec2(doRandomFull(), doRandomFull());
     };
+    auto testExtractOperation = [this, doRandomFull]() {
+        auto exec = [this](Ordinal bitpos, Ordinal len, Ordinal value) noexcept {
+            auto& dest = getGPR(GlobalRegisterBase + 0);
+            dest.setValue<Ordinal>(value);
+            extract(dest, bitpos, len);
+            // 64 bit arithmetic makes shifts by 32 and more well defined
+            auto shifted = static_cast<uint64_t>(value) >> std::min<Ordinal>(bitpos, 32);
+            auto mask = (uint64_t{1} << std::min<Ordinal>(len, 32)) - 1;
+            return static_cast<Ordinal>(dest) == static_cast<Ordinal>(shifted & mask);
+        };
+        constexpr Ordinal edges[] { 0, 1, 31, 32, 33, 255, 256, 0xFFFF'FFFF };
+        for (auto bitpos : edges) {
+            for (auto len : edges) {
+                if (!exec(bitpos, len, 0xB3F6'9794) || !exec(bitpos, len, 0xFFFF'FFFF) || !exec(bitpos, len, doRandomFull())) {
+                    return false;
+                }
+            }
+        }
+        return exec(doRandomFull() % 40, doRandomFull() % 40, doRandomFull());
+    };
     auto runTest = [clearRegisters](auto fn) {
         return makeTestRunner(fn, clearRegisters, clearRegisters);
     };
@@ -262,6 +282,7 @@ Core::performSelfTest() noexcept {
                         testScanbitOperations,
                         testChkbitOperation,
                         testSubcOperation,
+                        testExtractOperation,
                         (makeOrdinalOperation([this](Ordinal bitpos, Ordinal src, Ordinal) {
                                                   // implement it separately for comparison purposes
                                                   ac_.arith.conditionCode = random() & 0b111;
