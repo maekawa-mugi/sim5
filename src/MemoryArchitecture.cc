@@ -25,23 +25,34 @@
 //
 #include "Types.h"
 #include "Core.h"
+#include <cstring>
 
+// A byte or halfword in ordinary RAM must not read ahead into the next
+// word or page. Keep the original full-width device transactions elsewhere.
 ShortOrdinal
 Core::load(Address address, TreatAsShortOrdinal) const noexcept {
-    // load the value and then discard the upper half, it will always be pointing to the lower half
+    if (auto* p = plainRAM(address, sizeof(ShortOrdinal))) {
+        ShortOrdinal value;
+        std::memcpy(&value, p, sizeof(value));
+        return value;
+    }
     return static_cast<ShortOrdinal>(load(address, TreatAsOrdinal{}));
 }
 
 ShortInteger
 Core::load(Address address, TreatAsShortInteger) const noexcept {
-    return static_cast<ShortInteger>(load(address, TreatAsInteger{}));
+    return static_cast<ShortInteger>(load(address, TreatAsShortOrdinal{}));
 }
+
 ByteOrdinal
 Core::load(Address address, TreatAsByteOrdinal) const noexcept {
+    if (auto* p = plainRAM(address, sizeof(ByteOrdinal))) {
+        return *p;
+    }
     return static_cast<ByteOrdinal>(load(address, TreatAsOrdinal{}));
 }
 
 ByteInteger
 Core::load(Address address, TreatAsByteInteger) const noexcept {
-    return static_cast<ByteInteger>(load(address, TreatAsInteger{}));
+    return static_cast<ByteInteger>(load(address, TreatAsByteOrdinal{}));
 }

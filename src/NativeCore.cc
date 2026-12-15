@@ -25,6 +25,7 @@
 #include <string>
 #include <bit>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <iostream>
 #include <stdexcept>
@@ -133,13 +134,17 @@ namespace {
     getCell(Address address) noexcept {
         return *reinterpret_cast<Cell*>(physicalMemory.get() + (address & 0xFFFF'FFF0));
     }
+    // Guest accesses need not be naturally aligned on the host. Copying
+    // exactly the requested bytes also avoids aliasing the byte array as T.
     template<typename T>
-    T* getPointer(Address address) noexcept {
-        return reinterpret_cast<T*>(physicalMemory.get() + address);
+    T readRAM(Address address) noexcept {
+        T value;
+        std::memcpy(&value, physicalMemory.get() + address, sizeof(value));
+        return value;
     }
     template<typename T>
-    T& getMemoryReference(Address address) noexcept {
-        return *(getPointer<T>(address));
+    void writeRAM(Address address, T value) noexcept {
+        std::memcpy(physicalMemory.get() + address, &value, sizeof(value));
     }
     template<typename T>
     T tryGetFromConsole() {
@@ -167,7 +172,7 @@ namespace {
             std::cout << __PRETTY_FUNCTION__ << "(0x" << std::hex << offset << ")" << std::endl;
         }
         if (auto target = offset & 0xFF'FFFF; target >= 0x10'0000) {
-            return getMemoryReference<T>(offset);
+            return readRAM<T>(offset);
         } else {
             switch (target) {
                 case 0x00'0000:
@@ -191,7 +196,7 @@ namespace {
             std::cout << __PRETTY_FUNCTION__ << "(0x" << std::hex << offset << ", 0x" << std::hex << static_cast<Ordinal>(value) << ")" << std::endl;
         }
         if (auto target = offset & 0xFF'FFFF; target >= 0x10'0000) {
-            getMemoryReference<T>(offset) = value;
+            writeRAM(offset, value);
         } else {
             switch (target) {
                 case 0x00'0008:
@@ -213,7 +218,7 @@ namespace {
             case 0xFF: // CPU reserved and also fix memory overflow problems
                 return 0;
             default:
-                return getMemoryReference<T>(address);
+                return readRAM<T>(address);
         }
     }
     template<typename T>
@@ -225,7 +230,7 @@ namespace {
             case 0xFF: // CPU reserved and also fix memory overflow problems
                 break;
             default:
-                getMemoryReference<T>(address) = value;
+                writeRAM(address, value);
                 break;
         }
     }
